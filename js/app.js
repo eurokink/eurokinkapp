@@ -7,7 +7,7 @@ import { mountGame } from './game.js';
 import { mountMemory } from './memory.js';
 import { LANG, LOCALE, LANGS, setLang, startI18n, t } from './i18n.js';
 
-const VERSION = '0.53.0';
+const VERSION = '0.54.0';
 const BRAND = 'EuroKink™';   // passer à ® une fois la marque déposée (INPI / EUIPO)
 const COPYRIGHT_YEAR = 2026;
 const STORE_KEY = 'ek.state.v1';
@@ -271,42 +271,107 @@ function viewWelcome() {
 }
 
 
-// Thème de Noël : du 1er au 31 décembre (heure locale), désactivable dans Paramètres. Aperçu possible avec ?noel=1
-function isXmas() {
-  try { if (/[?&]noel=1/.test(location.search)) localStorage.setItem('ek.xmasPreview', '1'); if (/[?&]noel=0/.test(location.search)) localStorage.removeItem('ek.xmasPreview'); } catch (e) { /* stockage indisponible */ }
-  let preview = false;
-  try { preview = localStorage.getItem('ek.xmasPreview') === '1'; } catch (e) { /* stockage indisponible */ }
-  return state.xmas !== false && (preview || new Date().getMonth() === 11);
+// Thèmes saisonniers, mis en place automatiquement selon la date (heure locale), désactivables dans Paramètres.
+// Aperçu possible avec ?theme=nouvelan|paques|musique|ete|halloween|noel (?theme=0 pour arrêter l'aperçu ; ?noel=1 reste accepté).
+function easterSunday(y) { // calcul grégorien (Meeus / Jones / Butcher)
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(y, month - 1, day);
 }
-const XMAS_GARLAND = `<div class="garland" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--d:${(i % 5) * 0.35}s"></i>`).join('')}</div>`;
-function xmasCard(list) {
-  if (!isXmas()) return '';
-  const y = new Date().getFullYear();
-  const from = new Date(y, 11, 20), to = new Date(y + 1, 0, 2);
+const SEASONS = {
+  nouvelan: { ico: '🥂', deco: 'sparkle', fx: 'confetti', colors: ['#FFD166', '#F4F4F4', '#E9C46A', '#FF2A44'],
+    when: (d) => d.getMonth() === 0,
+    title: () => `Bonne année ${new Date().getFullYear()} !`, sub: 'Les premières soirées de l’année', subEmpty: 'Toute l’équipe EuroKink te souhaite une belle année',
+    range: (y) => [new Date(y, 0, 1), new Date(y, 0, 12)] },
+  paques: { ico: '🐣', deco: 'eggs', fx: 'petals', colors: ['#FFB5C8', '#B8E0D2', '#FFE5A3', '#C9B6F2'],
+    when: (d) => { const p = easterSunday(d.getFullYear()); const from = new Date(p); from.setDate(p.getDate() - 7); const to = new Date(p); to.setDate(p.getDate() + 2); return d >= from && d < to; },
+    title: () => 'Joyeuses Pâques !', sub: 'Les soirées du week-end de Pâques', subEmpty: 'Toute l’équipe EuroKink te souhaite de joyeuses Pâques',
+    range: (y) => { const p = easterSunday(y); const f = new Date(p); f.setDate(p.getDate() - 3); const t = new Date(p); t.setDate(p.getDate() + 2); return [f, t]; } },
+  musique: { ico: '🎶', deco: 'eq', fx: 'notes', colors: ['#FF2A44', '#FFD166', '#4CC9F0', '#F4F4F4'],
+    when: (d) => d.getMonth() === 5 && d.getDate() >= 14 && d.getDate() <= 22,
+    title: () => 'Fête de la musique', sub: 'Les soirées autour du 21 juin', subEmpty: 'Le 21 juin, la musique est partout : bonne fête !',
+    range: (y) => [new Date(y, 5, 19), new Date(y, 5, 23)] },
+  ete: { ico: '☀️', deco: 'waves', fx: 'sun', colors: ['#FFD166', '#FFB347', '#4CC9F0', '#F4F4F4'],
+    when: (d) => d.getMonth() === 6 || d.getMonth() === 7,
+    title: () => 'Bel été !', sub: 'Les soirées et les Prides de l’été', subEmpty: 'Toute l’équipe EuroKink te souhaite un bel été',
+    range: (y) => [new Date(), new Date(y, 8, 1)] },
+  halloween: { ico: '🎃', deco: 'web', fx: 'bats', colors: ['#FF7A1A', '#B25CFF', '#F4F4F4'],
+    when: (d) => (d.getMonth() === 9 && d.getDate() >= 15) || (d.getMonth() === 10 && d.getDate() === 1),
+    title: () => 'Halloween', sub: 'Les soirées d’Halloween', subEmpty: 'Sors ton plus beau costume !',
+    range: (y) => [new Date(y, 9, 24), new Date(y, 10, 2)] },
+  noel: { ico: '🎄', deco: 'garland', fx: 'snow', colors: ['#FFFFFF'],
+    when: (d) => d.getMonth() === 11,
+    title: () => 'Joyeuses fêtes !', sub: 'Les soirées de Noël et du Nouvel An', subEmpty: 'Toute l’équipe EuroKink te souhaite de belles fêtes',
+    range: (y) => [new Date(y, 11, 20), new Date(y + 1, 0, 2)] }
+};
+function season() {
+  try {
+    const m = /[?&]theme=(\w+)/.exec(location.search);
+    if (m) { if (SEASONS[m[1]]) localStorage.setItem('ek.themePreview', m[1]); else localStorage.removeItem('ek.themePreview'); }
+    if (/[?&]noel=1/.test(location.search)) localStorage.setItem('ek.themePreview', 'noel');
+    if (/[?&]noel=0/.test(location.search)) localStorage.removeItem('ek.themePreview');
+  } catch (e) { /* stockage indisponible */ }
+  if (state.xmas === false) return null;
+  let id = null;
+  try { id = localStorage.getItem('ek.themePreview'); } catch (e) { /* stockage indisponible */ }
+  if (!SEASONS[id]) { const d = new Date(); id = Object.keys(SEASONS).find((k) => SEASONS[k].when(d)) || null; }
+  return id ? { id, ...SEASONS[id] } : null;
+}
+const isXmas = () => (season() || {}).id === 'noel';
+function seasonDeco(s) {
+  if (s.deco === 'garland') return `<div class="garland" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--d:${(i % 5) * 0.35}s"></i>`).join('')}</div>`;
+  if (s.deco === 'sparkle') return `<div class="sdeco sparkle" aria-hidden="true">${Array.from({ length: 13 }, (_, i) => `<i style="--d:${(i % 6) * 0.3}s"></i>`).join('')}</div>`;
+  if (s.deco === 'eggs') return `<div class="sdeco eggs" aria-hidden="true">${Array.from({ length: 11 }, (_, i) => `<i style="--d:${(i % 4) * 0.4}s"></i>`).join('')}</div>`;
+  if (s.deco === 'eq') return `<div class="sdeco eq" aria-hidden="true">${Array.from({ length: 34 }, (_, i) => `<i style="--d:${((i * 7) % 10) * 0.09}s"></i>`).join('')}</div>`;
+  if (s.deco === 'waves') return `<div class="sdeco waves" aria-hidden="true"></div>`;
+  if (s.deco === 'web') return `<div class="garland halloween" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<i style="--d:${(i % 5) * 0.35}s"></i>`).join('')}<span class="web"></span><span class="spider"></span></div>`;
+  return '';
+}
+function seasonCard(list) {
+  const s = season();
+  if (!s) return '';
+  const [from, to] = s.range(new Date().getFullYear());
   const fest = list.filter((e) => new Date(e.startsAt) >= from && new Date(e.startsAt) < to).slice(0, 3);
-  return `<div class="card xmas-card"><div class="xmas-head"><span class="xmas-ico" aria-hidden="true">🎄</span><div><strong>Joyeuses fêtes !</strong><div class="muted tiny">${fest.length ? 'Les soirées de Noël et du Nouvel An' : 'Toute l’équipe EuroKink te souhaite de belles fêtes'}</div></div></div>
+  return `<div class="card season-card s-${s.id}"><div class="season-head"><span class="season-ico" aria-hidden="true">${s.ico}</span><div><strong>${s.title()}</strong><div class="muted tiny">${fest.length ? s.sub : s.subEmpty}</div></div></div>
     ${fest.length ? `<div class="list">${fest.map(eventRow).join('')}</div>` : ''}</div>`;
 }
-let snowRaf = 0;
+let snowRaf = 0, snowId = '';
 function updateSnow() {
-  const on = isXmas() && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const s = season();
+  const on = !!s && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   let c = document.getElementById('snow');
-  if (!on) { if (c) c.remove(); cancelAnimationFrame(snowRaf); snowRaf = 0; return; }
-  if (c) return;
+  if (c && (!on || snowId !== s.id)) { c.remove(); cancelAnimationFrame(snowRaf); snowRaf = 0; c = null; }
+  if (!on || c) return;
+  snowId = s.id;
   c = document.createElement('canvas'); c.id = 'snow'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c);
   const ctx = c.getContext('2d'); const dpr = Math.min(2, window.devicePixelRatio || 1);
-  let W = 0, H = 0; const flakes = [];
+  let W = 0, H = 0; const P = [];
   const size = () => { W = innerWidth; H = innerHeight; c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
   size(); addEventListener('resize', size);
-  for (let i = 0; i < 42; i++) flakes.push({ x: Math.random() * W, y: Math.random() * H, r: 0.8 + Math.random() * 2.2, s: 0.25 + Math.random() * 0.6, w: Math.random() * 6.28, a: 0.35 + Math.random() * 0.45 });
+  const fx = s.fx, up = fx === 'notes' || fx === 'sun', n = { snow: 42, confetti: 38, petals: 26, notes: 18, sun: 22, bats: 9 }[fx] || 30;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  for (let i = 0; i < n; i++) P.push({ x: rnd(0, W), y: rnd(0, H), r: fx === 'snow' ? rnd(0.8, 3) : fx === 'bats' ? rnd(6, 10) : rnd(3, 6), s: fx === 'bats' ? rnd(0.6, 1.3) : rnd(0.25, 0.85), w: rnd(0, 6.28), rot: rnd(0, 6.28), a: rnd(0.35, 0.8),
+    col: s.colors[i % s.colors.length], g: '♪♫♬'[i % 3] });
+  const reset = (p) => { if (fx === 'bats') { p.x = -20; p.y = rnd(20, H * 0.6); } else { p.y = up ? H + 10 : -10; p.x = rnd(0, W); } };
   const tick = () => {
     snowRaf = requestAnimationFrame(tick);
     if (document.visibilityState !== 'visible') return;
     ctx.clearRect(0, 0, W, H);
-    for (const f of flakes) {
-      f.y += f.s; f.w += 0.012; f.x += Math.sin(f.w) * 0.35;
-      if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }
-      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fillStyle = `rgba(255,255,255,${f.a})`; ctx.fill();
+    for (const p of P) {
+      p.w += 0.02;
+      if (fx === 'bats') { p.x += p.s * 1.6; p.y += Math.sin(p.w * 2) * 0.6; if (p.x > W + 20) reset(p); }
+      else { p.y += up ? -p.s : p.s; p.x += Math.sin(p.w) * 0.4; p.rot += 0.03; if (p.y > H + 12 || p.y < -12) reset(p); }
+      ctx.save(); ctx.globalAlpha = p.a; ctx.translate(p.x, p.y); ctx.fillStyle = p.col;
+      if (fx === 'snow') { ctx.beginPath(); ctx.arc(0, 0, p.r, 0, 6.283); ctx.fill(); }
+      else if (fx === 'confetti') { ctx.rotate(p.rot); ctx.scale(1, Math.cos(p.w * 3)); ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); }
+      else if (fx === 'petals') { ctx.rotate(p.rot); ctx.beginPath(); ctx.ellipse(0, 0, p.r * 0.9, p.r * 0.5, 0, 0, 6.283); ctx.fill(); }
+      else if (fx === 'notes') { ctx.rotate(Math.sin(p.w) * 0.3); ctx.font = `${p.r * 3.4}px system-ui, sans-serif`; ctx.fillText(p.g, 0, 0); }
+      else if (fx === 'sun') { ctx.globalAlpha = p.a * (0.5 + 0.5 * Math.sin(p.w * 2)); ctx.beginPath(); ctx.arc(0, 0, p.r * 0.45, 0, 6.283); ctx.fill(); ctx.fillRect(-p.r, -0.5, p.r * 2, 1); ctx.fillRect(-0.5, -p.r, 1, p.r * 2); }
+      else if (fx === 'bats') { const f = Math.sin(p.w * 9) * 0.6 + 0.4, k = p.r / 4; ctx.fillStyle = '#3a1a55'; ctx.strokeStyle = '#ff7a1a'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(-5 * k, -6 * k * f, -12 * k, -2 * k * f); ctx.quadraticCurveTo(-8 * k, 0, -6 * k, 3 * k); ctx.quadraticCurveTo(-3 * k, 1 * k, 0, 3 * k);
+        ctx.quadraticCurveTo(3 * k, 1 * k, 6 * k, 3 * k); ctx.quadraticCurveTo(8 * k, 0, 12 * k, -2 * k * f); ctx.quadraticCurveTo(5 * k, -6 * k * f, 0, 0); ctx.fill(); ctx.stroke(); }
+      ctx.restore();
     }
   };
   tick();
@@ -320,13 +385,13 @@ function viewHome() {
   const nearest = weekend.length ? [] : list.filter((e) => e !== featured).sort((x, y) => kmFromMe(x) - kmFromMe(y)).slice(0, 3);
   const later = list.filter((e) => !weekend.includes(e) && !nearest.includes(e) && e !== featured).slice(0, 6);
   return `<section class="screen">
-    <header class="topbar${isXmas() ? ' xmas' : ''}"><div class="brand">${isXmas() ? LOGO_MARK_SNOW : LOGO_MARK}${WORDMARK}</div>
+    <header class="topbar${isXmas() ? ' xmas' : ''}${season() ? ` theme-${season().id}` : ''}"><div class="brand">${isXmas() ? LOGO_MARK_SNOW : LOGO_MARK}${WORDMARK}</div>
       <div class="top-actions"><a class="icon-btn msg-btn" href="#/messages" aria-label="Messages">${I.chat}${msgBadge()}</a><a class="icon-btn" href="#/carte" aria-label="Carte des soirées">${I.map}</a><a class="icon-btn" href="#/favoris" aria-label="Mes favoris et alertes">${I.bell}${state.alerts.length ? '<span class="dot"></span>' : ''}</a></div></header>
-    ${isXmas() ? XMAS_GARLAND : ''}
+    ${season() ? seasonDeco(season()) : ''}
     <div class="hello"><h1>${state.pseudo ? `Salut ${esc(state.pseudo)}` : 'Salut'}</h1>
       <p class="muted">${weekend.length ? `${weekend.length} soirée${weekend.length > 1 ? 's' : ''} ce week-end autour de ${esc(state.city)}` : `${list.length} soirée${list.length > 1 ? 's' : ''} à venir en Europe`}</p></div>
     ${orgTodo() ? `<a class="card propose-cta org-todo" href="#/devenir-organisateur"><div><strong>Il te reste à créer la page de ton organisation</strong><div class="muted tiny">Une minute suffit : ensuite, tu publies tes soirées toi-même.</div></div>${I.chevron}</a>` : ''}
-    ${xmasCard(list)}
+    ${seasonCard(list)}
     ${gamePromoCard()}
     ${cityCard()}
     ${installCard()}
@@ -2019,7 +2084,7 @@ function viewSettings() {
         ${sw('nearbyOn', state.nearbyOn !== false, 'Soirées près de chez moi', 'Quand une nouvelle soirée est publiée autour de ta ville')}
         <label class="field">Distance de l’alerte<select name="nearbyKm">${opt([[25, '25 km'], [50, '50 km'], [100, '100 km'], [200, '200 km'], [500, '500 km']], state.nearbyKm || 100)}</select></label>
         ${isAdmin() ? sw('adminNotifs', state.adminNotifs !== false, 'Espace admin', 'Soirées, demandes et signalements à traiter') : ''}
-        ${new Date().getMonth() === 11 || isXmas() ? sw('xmas', state.xmas !== false, 'Décorations de Noël', 'Neige et guirlande sur l’appli pendant le mois de décembre') : ''}
+        ${sw('xmas', state.xmas !== false, 'Décorations saisonnières', 'Décors de Noël, Nouvel An, Pâques, fête de la musique, été et Halloween, aux dates de chaque fête')}
         ${sw('notifSound', state.notifSound !== false, 'Son dans l’appli', 'Un petit son EuroKink quand une notification arrive pendant que l’appli est ouverte')}
         ${sub('Discrétion')}
         ${sw('neutralNotifs', state.neutralNotifs, 'Notifications discrètes', 'Titre « EuroKink » et texte neutre, sans le nom de la soirée')}

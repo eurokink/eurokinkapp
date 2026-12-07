@@ -842,12 +842,47 @@ body.kb .sys-note { padding-bottom: 12px; }
 .garland i:nth-child(4n) { background: #f4f4f4; color: #f4f4f4; }
 @keyframes bulb { 0%, 100% { opacity: 1; box-shadow: 0 0 8px currentColor; } 50% { opacity: 0.45; box-shadow: none; } }
 @media (prefers-reduced-motion: reduce) { .garland i { animation: none; } }
-.xmas-card { background: linear-gradient(135deg, rgba(212, 20, 46, 0.22), rgba(26, 120, 70, 0.18)); border: 1px solid rgba(255, 255, 255, 0.08); }
-.xmas-head { display: flex; gap: 12px; align-items: center; }
-.xmas-ico { font-size: 30px; line-height: 1; }
-.xmas-card .list { margin-top: 12px; }
 .topbar.xmas .mark { overflow: visible; }
 .topbar.xmas .wordmark { position: relative; }
 .topbar.xmas .wordmark::before { content: ''; position: absolute; left: -1px; right: -1px; top: 2px; height: 6px; pointer-events: none;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 9' preserveAspectRatio='none'%3E%3Cpath fill='%23fff' d='M0 7 Q2 2 7 3 Q10 0 15 2 Q19 0 23 3 Q27 1 31 3 Q35 0 40 2 Q44 1 47 4 Q51 1 56 2 Q60 0 64 3 Q68 1 72 2 Q76 0 81 3 Q85 1 89 2 Q93 0 97 3 Q101 1 106 2 Q110 0 114 3 Q118 2 120 6 L120 7 Q116 8 112 7 Q108 9 103 7 Q99 8 95 7 Q90 9 86 7 Q81 8 77 7 Q72 9 68 7 Q63 8 59 7 Q54 9 50 7 Q45 8 41 7 Q36 9 32 7 Q27 8 23 7 Q18 9 14 7 Q9 8 5 7 Q2 9 0 7Z'/%3E%3C/svg%3E") no-repeat center / 100% 100%;
   filter: drop-shadow(0 1px 1px rgba(0,0,0,0.35)); }
+
+/* Thèmes saisonniers */
+.season-card { border: 1px solid rgba(255, 255, 255, 0.08); }
+.season-head { display: flex; gap: 12px; align-items: center; }
+.season-ico { font-size: 30px; line-height: 1; }
+.season-card .list { margin-top: 12px; }
+.s-noel { background: linear-gradient(135deg, rgba(212, 20, 46, 0.22), rgba(26, 120, 70, 0.18)); }
+.s-nouvelan { background: linear-gradient(135deg, rgba(233, 196, 106, 0.26), rgba(212, 20, 46, 0.12)); }
+.s-paques { background: linear-gradient(135deg, rgba(255, 181, 200, 0.2), rgba(184, 224, 210, 0.16)); }
+.s-musique { background: linear-gradient(135deg, rgba(76, 201, 240, 0.18), rgba(212, 20, 46, 0.2)); }
+.s-ete { background: linear-gradient(135deg, rgba(255, 179, 71, 0.24), rgba(76, 201, 240, 0.16)); }
+.s-halloween { background: linear-gradient(135deg, rgba(255, 122, 26, 0.24), rgba(178, 92, 255, 0.18)); }
+.sdeco { position: relative; height: 18px; margin: -6px 4px 6px; display: flex; justify-content: space-between; align-items: flex-end; }
+.sdeco.sparkle i { width: 9px; height: 9px; align-self: center; background: #ffd166; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: twinkle 1.8s ease-in-out infinite; animation-delay: var(--d); }
+.sdeco.sparkle i:nth-child(3n) { background: #f4f4f4; width: 6px; height: 6px; }
+.sdeco.sparkle i:nth-child(4n+1) { background: #e9c46a; width: 11px; height: 11px; }
+@keyframes twinkle { 0%, 100% { opacity: 1; transform: scale(1) rotate(0); filter: drop-shadow(0 0 4px #ffd166); } 50% { opacity: 0.35; transform: scale(0.6) rotate(45deg); filter: none; } }
+.sdeco.eggs i { width: 11px; height: 14px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #ffb5c8; animation: wobble 2.4s ease-in-out infinite; animation-delay: var(--d); transform-origin: 50% 100%;
+  background-image: repeating-linear-gradient(0deg, transparent 0 4px, rgba(255,255,255,0.55) 4px 6px); }
+.sdeco.eggs i:nth-child(4n+2) { background-color: #b8e0d2; background: #b8e0d2 repeating-linear-gradient(90deg, transparent 0 3px, rgba(255,255,255,0.5) 3px 5px); }
+.sdeco.eggs i:nth-child(4n+3) { background: #ffe5a3 radial-gradient(circle at 50% 50%, rgba(255,255,255,0.7) 0 2px, transparent 2.5px) 0 0 / 5px 5px; }
+.sdeco.eggs i:nth-child(4n) { background-color: #c9b6f2; }
+@keyframes wobble { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
+.sdeco.eq { height: 20px; gap: 2px; }
+.sdeco.eq i { flex: 1; height: 100%; border-radius: 2px 2px 0 0; background: linear-gradient(to top, #ff2a44, #ffd166); transform-origin: bottom; animation: eq 0.9s ease-in-out infinite alternate; animation-delay: var(--d); opacity: 0.85; }
+@keyframes eq { 0% { transform: scaleY(0.15); } 100% { transform: scaleY(1); } }
+.sdeco.waves { height: 16px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 16'%3E%3Cpath d='M0 8 Q10 2 20 8 T40 8' fill='none' stroke='%234CC9F0' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M0 13 Q10 7 20 13 T40 13' fill='none' stroke='%23FFD166' stroke-width='1.6' stroke-linecap='round' opacity='.7'/%3E%3C/svg%3E") repeat-x 0 0 / 40px 16px; animation: waves 4s linear infinite; }
+@keyframes waves { to { background-position: 40px 0; } }
+.garland.halloween i:nth-child(2n+1) { background: #ff7a1a; color: #ff7a1a; border-radius: 45%; width: 10px; height: 9px; }
+.garland.halloween i:nth-child(2n) { background: #b25cff; color: #b25cff; }
+.garland.halloween .web { position: absolute; right: -4px; top: 14px; width: 64px; height: 64px; opacity: 0.45; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 70' fill='none' stroke='%23ddd' stroke-width='.8'%3E%3Cpath d='M70 0 L0 0 M70 0 L10 35 M70 0 L35 60 M70 0 L70 70 M70 0 L50 66'/%3E%3Cpath d='M56 0 Q58 6 64 7 Q67 10 70 14 M40 0 Q46 14 56 18 Q64 24 70 30 M22 0 Q32 22 46 30 Q58 40 70 48 M6 0 Q18 30 36 44 Q50 54 62 70'/%3E%3C/svg%3E") no-repeat; }
+.garland.halloween .spider { position: absolute; right: 34px; top: 12px; width: 1px; height: 30px; background: rgba(255,255,255,0.45); animation: dangle 3.5s ease-in-out infinite; }
+.garland.halloween .spider::after { content: ''; position: absolute; left: -5px; bottom: -9px; width: 11px; height: 11px; border-radius: 50%; background: #1a1a1a; box-shadow: 0 0 0 1.5px #ff7a1a; }
+@keyframes dangle { 0%, 100% { height: 26px; } 50% { height: 44px; } }
+.topbar.theme-nouvelan .wordmark { filter: drop-shadow(0 0 6px rgba(255, 209, 102, 0.55)); }
+.topbar.theme-halloween .wordmark { filter: drop-shadow(0 0 6px rgba(255, 122, 26, 0.6)); }
+.topbar.theme-ete .wordmark { filter: drop-shadow(0 0 6px rgba(255, 179, 71, 0.5)); }
+@media (prefers-reduced-motion: reduce) { .sdeco i, .sdeco.waves, .garland.halloween .spider { animation: none; } }
