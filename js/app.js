@@ -7,7 +7,7 @@ import { mountGame } from './game.js';
 import { mountMemory } from './memory.js';
 import { LANG, LOCALE, LANGS, setLang, startI18n, t } from './i18n.js';
 
-const VERSION = '0.52.0';
+const VERSION = '0.52.1';
 const BRAND = 'EuroKink™';   // passer à ® une fois la marque déposée (INPI / EUIPO)
 const COPYRIGHT_YEAR = 2026;
 const STORE_KEY = 'ek.state.v1';
@@ -3681,7 +3681,7 @@ document.addEventListener('click', (ev) => {
     case 'types-toggle': typesOpen = !typesOpen; $('#fTypes').innerHTML = typeChips(); break;
     case 'resend-confirm':
       act.disabled = true;
-      sb.resendSignup(lastSignupEmail).then(() => { toast('E-mail renvoyé. Pense à regarder dans les indésirables.'); act.textContent = 'E-mail renvoyé ✓'; })
+      sb.resendSignup(lastSignupEmail).then(() => { toast('E-mail renvoyé. Pense à regarder dans les indésirables.'); act.textContent = t('E-mail renvoyé ✓'); })
         .catch((err) => { act.disabled = false; toast(/second|rate|60/i.test(err.message) ? 'Patiente une minute avant de redemander un e-mail.' : err.message); });
       break;
     case 'install-help': installHelp(); break;

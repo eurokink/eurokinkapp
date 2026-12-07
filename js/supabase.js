@@ -150,7 +150,7 @@ export const insert = (table, row, { ignoreDuplicates = false, onConflict = '', 
 );
 export const update = (table, filter, patch) => request(`/rest/v1/${table}?${filter}`, { method: 'PATCH', body: patch, headers: { Prefer: 'return=representation' } });
 export const remove = (table, filter) => request(`/rest/v1/${table}?${filter}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
-export const uploadImage = (bucket, path, blob) => request(`/storage/v1/object/${bucket}/${path}`, { method: 'POST', body: blob, headers: { 'Content-Type': blob.type || 'image/jpeg', 'x-upsert': 'true' } });
+export const uploadImage = (bucket, path, blob) => request(`/storage/v1/object/${bucket}/${path}`, { method: 'POST', body: blob, headers: { 'Content-Type': blob.type || 'image/jpeg', 'x-upsert': 'true', 'cache-control': 'max-age=31536000' } }); // noms toujours uniques : mise en cache 1 an
 export const deleteObject = (bucket, path) => request(`/storage/v1/object/${bucket}/${path}`, { method: 'DELETE' });
 export const publicUrl = (bucket, path) => `${SUPABASE_URL}/storage/v1/object/public/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`;
 export const invoke = (fn, body = {}) => request(`/functions/v1/${fn}`, { method: 'POST', body });
