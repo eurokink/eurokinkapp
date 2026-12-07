@@ -1,0 +1,37 @@
+name: Agenda public
+# Régénère chaque nuit les pages publiques eurokink.eu/agenda (FR), /en/agenda, /de/agenda et le sitemap.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/seo/**', '.github/workflows/agenda.yml']
+permissions:
+  contents: write
+concurrency:
+  group: agenda
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Récupérer les soirées publiées
+        run: |
+          KEY=$(grep -o "sb_publishable_[A-Za-z0-9_]*" js/supabase.js)
+          curl -sf -X POST "https://odaruyzivqmuvxosvqfd.supabase.co/rest/v1/rpc/public_agenda" \
+            -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}' -o /tmp/agenda.json
+          python3 -c "import json,sys; d=json.load(open('/tmp/agenda.json')); assert isinstance(d,list) and len(d)>0, 'agenda vide'; print(len(d),'soirées')"
+      - name: Générer les pages
+        run: |
+          rm -rf agenda en/agenda de/agenda
+          python3 tools/seo/build.py /tmp/agenda.json .
+      - name: Publier
+        run: |
+          git config user.name "EuroKink"
+          git config user.email "contact@eurokink.eu"
+          git add -A agenda en de sitemap.xml
+          if git diff --cached --quiet; then echo "Rien de neuf"; exit 0; fi
+          git commit -m "Agenda public : mise à jour du $(date -u +%F)"
+          git pull --rebase && git push

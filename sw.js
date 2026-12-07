@@ -1,5 +1,5 @@
 // EuroKink — service worker : appli disponible hors ligne, mises à jour récupérées en priorité
-const CACHE = 'eurokink-v0.54.0';
+const CACHE = 'eurokink-v0.55.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/styles.css', './js/app.js', './js/data.js', './js/legal.js', './js/map.js', './js/game.js', './js/memory.js', './js/europe.js', './js/i18n.js', './js/supabase.js',
   './fonts/Inter-Regular.woff', './fonts/Inter-SemiBold.woff', './fonts/Inter-Bold.woff', './fonts/InterDisplay-Black.woff',
@@ -12,6 +12,7 @@ self.addEventListener('activate', (e) => e.waitUntil(
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (/^\/(en\/|de\/)?agenda\//.test(url.pathname)) return; // pages publiques de l'agenda : pas de cache hors ligne
   // Réseau d'abord (pour recevoir les mises à jour), cache en secours hors ligne
   // Toujours revérifier auprès du serveur (GitHub Pages garde sinon les fichiers 10 min en cache)
   e.respondWith(fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }).then((res) => {
