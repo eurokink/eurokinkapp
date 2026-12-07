@@ -7,7 +7,7 @@ import { mountGame } from './game.js';
 import { mountMemory } from './memory.js';
 import { LANG, LOCALE, LANGS, setLang, startI18n, t } from './i18n.js';
 
-const VERSION = '0.52.1';
+const VERSION = '0.53.0';
 const BRAND = 'EuroKink™';   // passer à ® une fois la marque déposée (INPI / EUIPO)
 const COPYRIGHT_YEAR = 2026;
 const STORE_KEY = 'ek.state.v1';
@@ -85,20 +85,34 @@ const fDayLong = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
 const fDayShort = fmt({ weekday: 'short' });
 const fTime = fmt({ hour: '2-digit', minute: '2-digit' });
 const fDate = fmt({ day: 'numeric', month: 'long' });
+// Fuseau horaire du lieu d'une soirée (pays), pour afficher l'heure locale de la soirée
+const COUNTRY_TZ = { GB: 'Europe/London', IE: 'Europe/Dublin', PT: 'Europe/Lisbon', IS: 'Atlantic/Reykjavik', FI: 'Europe/Helsinki', EE: 'Europe/Tallinn',
+  LV: 'Europe/Riga', LT: 'Europe/Vilnius', GR: 'Europe/Athens', RO: 'Europe/Bucharest', BG: 'Europe/Sofia', CY: 'Asia/Nicosia', UA: 'Europe/Kyiv', TR: 'Europe/Istanbul' };
+const evTz = (e) => (e && (COUNTRY_TZ[e.country] || COUNTRY_TZ[e.venue && e.venue.country])) || 'Europe/Paris';
+const _fmtTz = {};
+const fmtTz = (key, opts, tz) => {
+  const k = `${key}|${tz || ''}`;
+  if (!_fmtTz[k]) { try { _fmtTz[k] = new Intl.DateTimeFormat(LOCALE, tz ? { ...opts, timeZone: tz } : opts); } catch (err) { _fmtTz[k] = new Intl.DateTimeFormat(LOCALE, opts); } }
+  return _fmtTz[k];
+};
+const dateKey = (iso, tz) => fmtTz('key', { year: 'numeric', month: '2-digit', day: '2-digit' }, tz).format(new Date(iso));
+// Vrai quand l'heure du lieu n'est pas celle du téléphone
+const otherZone = (iso, tz) => !!tz && fmtTz('t', { hour: '2-digit', minute: '2-digit' }, tz).format(new Date(iso)) !== fTime.format(new Date(iso));
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const dayLabel = (iso) => cap(fDayLong.format(new Date(iso)));
-const shortDay = (iso) => fDayShort.format(new Date(iso)).replace('.', '').toUpperCase();
-const dayNum = (iso) => new Date(iso).getDate();
+const dayLabel = (iso, tz) => cap(fmtTz('dl', { weekday: 'long', day: 'numeric', month: 'long' }, tz).format(new Date(iso)));
+const dateLabel = (iso, tz) => fmtTz('d', { day: 'numeric', month: 'long' }, tz).format(new Date(iso));
+const shortDay = (iso, tz) => fmtTz('ds', { weekday: 'short' }, tz).format(new Date(iso)).replace('.', '').toUpperCase();
+const dayNum = (iso, tz) => Number(fmtTz('dn', { day: 'numeric' }, tz).format(new Date(iso)));
 const MONTHS3 = { fr: ['JAN', 'FÉV', 'MAR', 'AVR', 'MAI', 'JUN', 'JUL', 'AOÛ', 'SEP', 'OCT', 'NOV', 'DÉC'],
   en: ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'],
   de: ['JAN', 'FEB', 'MÄR', 'APR', 'MAI', 'JUN', 'JUL', 'AUG', 'SEP', 'OKT', 'NOV', 'DEZ'] };
-const monthShort = (iso) => (MONTHS3[LANG] || MONTHS3.fr)[new Date(iso).getMonth()];
-const timeLabel = (iso) => fTime.format(new Date(iso));
-// Date d'une soirée, avec l'heure seulement si elle est connue
-const whenLine = (startIso, endIso, allDay) => {
-  const multi = new Date(endIso).toDateString() !== new Date(startIso).toDateString();
-  if (allDay) return multi ? `Du ${fDate.format(new Date(startIso))} au ${fDate.format(new Date(endIso))}` : dayLabel(startIso);
-  return `${dayLabel(startIso)} · ${timeLabel(startIso)}`;
+const monthShort = (iso, tz) => (MONTHS3[LANG] || MONTHS3.fr)[Number(fmtTz('mn', { month: 'numeric' }, tz).format(new Date(iso))) - 1];
+const timeLabel = (iso, tz) => fmtTz('t', { hour: '2-digit', minute: '2-digit' }, tz).format(new Date(iso));
+// Date d'une soirée (à l'heure du lieu), avec l'heure seulement si elle est connue
+const whenLine = (startIso, endIso, allDay, tz) => {
+  const multi = dateKey(endIso, tz) !== dateKey(startIso, tz);
+  if (allDay) return multi ? `Du ${dateLabel(startIso, tz)} au ${dateLabel(endIso, tz)}` : dayLabel(startIso, tz);
+  return `${dayLabel(startIso, tz)} · ${timeLabel(startIso, tz)}${otherZone(startIso, tz) ? ' · heure locale' : ''}`;
 };
 // Valeur « AAAA-MM-JJ » locale d'une date ISO (champ date)
 const toLocalDay = (iso) => (iso ? toLocalInput(iso).slice(0, 10) : '');
@@ -215,7 +229,7 @@ function eventRow(e) {
   if (salesEnded(e)) meta.push('Billetterie fermée');
   else if (e.booking === 'required') meta.push('Réservation');
   return `<a class="row-card" href="#/soiree/${e.id}">
-    <div class="date-chip" data-no-i18n><span>${shortDay(e.startsAt)}</span><strong>${dayNum(e.startsAt)}</strong><em>${monthShort(e.startsAt)}</em></div>
+    <div class="date-chip" data-no-i18n><span>${shortDay(e.startsAt, evTz(e))}</span><strong>${dayNum(e.startsAt, evTz(e))}</strong><em>${monthShort(e.startsAt, evTz(e))}</em></div>
     <div class="row-main"><div class="row-title">${esc(e.title)}</div><div class="row-meta">${esc(meta.join(' · '))}</div></div>
     <div class="price-pill">${e.soldOut ? 'Complet' : evPrice(e)}</div>
   </a>`;
@@ -228,7 +242,7 @@ function featuredCard(e) {
       ${e.organizer.verified ? '<span class="tag tag-dark tag-right">Vérifié</span>' : ''}
       <div class="feature-title">${esc(e.title)}</div></div>
     <div class="feature-body">
-      <div class="feature-line"><span>${whenLine(e.startsAt, e.endsAt, e.allDay)}</span><span>${esc(e.venue.city)}</span></div>
+      <div class="feature-line"><span>${whenLine(e.startsAt, e.endsAt, e.allDay, evTz(e))}</span><span>${esc(e.venue.city)}</span></div>
       <div class="feature-line muted"><span>${evPrice(e, true)} · Réservation ${BOOKING[e.booking].toLowerCase()}</span><span class="accent">${attendeesLabel(attendeesOf(e))}</span></div>
     </div></a>`;
 }
@@ -439,8 +453,9 @@ function viewEvent(id) {
   const soon = e.ticketsSoon && !salesLater;
   const salesClosed = salesEnded(e);
   const km = Math.round(kmFromMe(e));
-  const multiDay = new Date(e.endsAt).toDateString() !== new Date(e.startsAt).toDateString() && (e.allDay || new Date(e.endsAt) - new Date(e.startsAt) > 24 * 3600000);
-  const when = multiDay ? `Du ${fDate.format(new Date(e.startsAt))} au ${fDate.format(new Date(e.endsAt))}` : dayLabel(e.startsAt);
+  const tz = evTz(e);
+  const multiDay = dateKey(e.endsAt, tz) !== dateKey(e.startsAt, tz) && (e.allDay || new Date(e.endsAt) - new Date(e.startsAt) > 24 * 3600000);
+  const when = multiDay ? `Du ${dateLabel(e.startsAt, tz)} au ${dateLabel(e.endsAt, tz)}` : dayLabel(e.startsAt, tz);
   const infos = [
     ['Dress code', DRESS[e.dressCode]],
     ['Réservation', soon ? `${BOOKING[e.booking]} · billetterie pas encore ouverte` : salesClosed ? 'Billetterie fermée' : e.salesCloseAt ? `${BOOKING[e.booking]}, jusqu’au ${fDate.format(new Date(e.salesCloseAt))}` : BOOKING[e.booking]], ['Vestiaire', e.hasCloakroom == null ? 'Non précisé' : e.hasCloakroom ? (e.cloakroomPaid ? (e.cloakroomPrice ? `Oui, payant · ${priceLabel(e.cloakroomPrice, e.currency)}` : 'Oui, payant') : 'Oui, gratuit') : 'Non'],
@@ -464,7 +479,7 @@ function viewEvent(id) {
       <div class="title-row"><h1 class="event-title">${esc(e.title)}</h1><span class="price-badge">${e.soldOut ? 'Complet' : evPrice(e)}</span></div>
       <div class="org-line">${e.organizer.logo ? orgLogo(e.organizer, 'xs') : ''}par <a class="org-link" href="#/organisateur/${e.organizer.id}"><strong>${esc(e.organizer.name)}</strong></a>${e.organizer.verified ? I.verified : ''}<span class="muted">· ${esc(e.organizer.kind)}</span></div>
       <div class="facts">
-        <div class="fact"><span class="fact-ic">${I.calendar}</span><div><strong>${when}</strong><div class="muted">${e.allDay ? 'Horaires non communiqués' : `${timeLabel(e.startsAt)} – ${timeLabel(e.endsAt)}`}</div></div></div>
+        <div class="fact"><span class="fact-ic">${I.calendar}</span><div><strong>${when}</strong><div class="muted">${e.allDay ? 'Horaires non communiqués' : `${timeLabel(e.startsAt, tz)} – ${timeLabel(e.endsAt, tz)}${otherZone(e.startsAt, tz) ? ` · heure locale (chez toi : ${timeLabel(e.startsAt)})` : ''}`}</div></div></div>
         <div class="fact"><span class="fact-ic">${I.pin}</span><div class="fact-main"><strong>${esc(e.venue.name)}</strong><div class="muted">${esc(e.venue.city)} · à ${km} km de ${esc(state.city)}</div></div>
           <a class="route-btn" href="${mapsUrl(e)}" target="_blank" rel="noopener">${I.route}<span>Itinéraire</span></a></div>
       </div>
@@ -2091,9 +2106,10 @@ const PHOTON_COUNTRIES = { BE: 'Belgique', DE: 'Allemagne' };
 const COUNTRY_CURRENCY = { CH: 'CHF' };
 const COUNTRY_NAMES = { FR: 'France', BE: 'Belgique', CH: 'Suisse', DE: 'Allemagne' };
 const EUR_RATE = { EUR: 1, CHF: 1.07 };
-sb.select('countries', 'select=code,name_fr,currency,eur_rate&enabled=eq.true').then((rows) => {
+sb.select('countries', 'select=code,name_fr,currency,eur_rate,timezone&enabled=eq.true').then((rows) => {
   (rows || []).forEach((c) => {
     const code = String(c.code).trim();
+    if (c.timezone) COUNTRY_TZ[code] = c.timezone;
     COUNTRY_NAMES[code] = regionName(code, c.name_fr);
     if (code !== 'FR' && code !== 'CH') PHOTON_COUNTRIES[code] = COUNTRY_NAMES[code];
     if (c.currency && c.currency !== 'EUR') COUNTRY_CURRENCY[code] = c.currency;
@@ -3858,7 +3874,7 @@ function checkIn(e) {
 async function shareEvent(e) {
   const url = `${location.origin}${location.pathname}#/soiree/${e.id}`;
   const discreet = state.neutralNotifs;
-  const text = discreet ? `Une sortie à voir sur EuroKink · ${dayLabel(e.startsAt)}` : `${e.title} · ${dayLabel(e.startsAt)} · ${e.venue.city}`;
+  const text = discreet ? `Une sortie à voir sur EuroKink · ${dayLabel(e.startsAt, evTz(e))}` : `${e.title} · ${dayLabel(e.startsAt, evTz(e))} · ${e.venue.city}`;
   try {
     if (navigator.share) await navigator.share({ title: discreet ? 'EuroKink' : e.title, text, url });
     else { await navigator.clipboard.writeText(`${text}\n${url}`); toast('Lien copié'); }
