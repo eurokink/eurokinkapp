@@ -7,12 +7,14 @@ import { mountGame } from './game.js';
 import { mountMemory } from './memory.js';
 import { LANG, LOCALE, LANGS, setLang, startI18n, t } from './i18n.js';
 
-const VERSION = '0.51.0';
+const VERSION = '0.52.0';
 const BRAND = 'EuroKink™';   // passer à ® une fois la marque déposée (INPI / EUIPO)
 const COPYRIGHT_YEAR = 2026;
 const STORE_KEY = 'ek.state.v1';
 const CHECKIN_RADIUS_M = 300;
 const CHECKIN_EARLY_MIN = 60;
+const CHECKIN_LATE_MIN = 120;     // validation possible jusqu'à 2 h après la fin
+const CHECKIN_MAX_ACCURACY_M = 500; // marge maximale pour l'imprécision du GPS
 
 // ---------------------------------------------------------------------------
 // État : réglages sur l'appareil + données du compte (synchronisées avec Supabase)
@@ -130,7 +132,9 @@ function weekendWindow() {
 const upcoming = () => EVENTS.filter((e) => new Date(e.endsAt) > new Date()).sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
 const isLive = (e) => {
   const now = Date.now();
-  return now >= new Date(e.startsAt).getTime() - CHECKIN_EARLY_MIN * 60000 && now <= new Date(e.endsAt).getTime();
+  const start = new Date(e.startsAt).getTime();
+  const end = e.endsAt ? new Date(e.endsAt).getTime() : start + 6 * 3600000;
+  return now >= start - CHECKIN_EARLY_MIN * 60000 && now <= end + CHECKIN_LATE_MIN * 60000;
 };
 
 let toastTimer;
@@ -3842,10 +3846,11 @@ function checkIn(e) {
   toast('Vérification de ta position…');
   navigator.geolocation.getCurrentPosition((pos) => {
     // La position sert uniquement à ce calcul : elle n'est ni enregistrée ni envoyée.
-    if (loggedIn()) { serverCheckIn(e, pos.coords.latitude, pos.coords.longitude); return; }
+    const acc = Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null;
+    if (loggedIn()) { serverCheckIn(e, pos.coords.latitude, pos.coords.longitude, acc); return; }
     const d = distanceKm(pos.coords.latitude, pos.coords.longitude, e.venue.lat, e.venue.lon) * 1000;
-    if (d <= CHECKIN_RADIUS_M) validatePresence(e);
-    else toast(tooFar(d));
+    if (d <= CHECKIN_RADIUS_M + Math.min(Math.max(acc || 0, 0), CHECKIN_MAX_ACCURACY_M)) validatePresence(e);
+    else toast(tooFar(d, acc));
   }, () => toast('Position refusée ou introuvable. Autorise la localisation pour EuroKink dans les réglages.'),
   { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
 }
@@ -4216,11 +4221,16 @@ async function loadPassport() {
   serverPassport = await sb.rpc('passport', {});
 }
 
-const tooFar = (d) => `Tu es à ${d < 10000 ? `${Math.round(d)} m` : `${Math.round(d / 1000)} km`} du lieu : rapproche-toi pour valider.`;
+const tooFar = (d, acc) => {
+  const dist = d < 10000 ? `${Math.round(d)} m` : `${Math.round(d / 1000)} km`;
+  return acc && acc >= 20
+    ? `Tu es à ${dist} du lieu (précision de ton téléphone : ±${Math.round(acc)} m) : rapproche-toi pour valider.`
+    : `Tu es à ${dist} du lieu : rapproche-toi pour valider.`;
+};
 
-async function serverCheckIn(e, lat, lon) {
+async function serverCheckIn(e, lat, lon, acc) {
   try {
-    const [r] = await sb.rpc('check_in', { p_event: e.id, p_lat: lat, p_lon: lon });
+    const [r] = await sb.rpc('check_in', { p_event: e.id, p_lat: lat, p_lon: lon, p_acc: acc });
     if (r.result === 'validated') {
       await loadPassport();
       if (!state.attending.includes(e.id)) state.attending.push(e.id);
@@ -4229,7 +4239,8 @@ async function serverCheckIn(e, lat, lon) {
       toast(names.length ? `Présence validée ! Nouveau badge : ${names.join(', ')}` : 'Présence validée !');
       render();
       askReviewAfterCheckin();
-    } else if (r.result === 'too_far') toast(tooFar(r.distance_m));
+    } else if (r.result === 'too_far') toast(tooFar(r.distance_m, acc));
+    else if (r.result === 'ended') toast('Cette soirée est terminée : la validation n’est plus possible.');
     else if (r.result === 'outside_time_window') toast('La validation ouvre une heure avant le début de la soirée.');
     else if (r.result === 'already_validated') { toast('Ta présence est déjà validée.'); await loadPassport(); render(); }
   } catch (err) { toast(err.message); }
